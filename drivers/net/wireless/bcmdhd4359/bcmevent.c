@@ -253,7 +253,7 @@ int
 is_wlc_event_frame(void *pktdata, uint pktlen, uint16 exp_usr_subtype,
 	bcm_event_msg_u_t *out_event)
 {
-	uint16 len;
+	uint32 data_len;
 	uint16 subtype;
 	uint16 usr_subtype;
 	bcm_event_t *bcm_event;
@@ -278,9 +278,6 @@ is_wlc_event_frame(void *pktdata, uint pktlen, uint16 exp_usr_subtype,
 		goto done;
 	}
 
-	/* check length in bcmeth_hdr */
-	len = ntoh16_ua((void *)&bcm_event->bcm_hdr.length);
-
 	/* match on subtype, oui and usr subtype for BRCM events */
 	subtype = ntoh16_ua((void *)&bcm_event->bcm_hdr.subtype);
 	if (subtype != BCMILCP_SUBTYPE_VENDOR_LONG) {
@@ -302,9 +299,8 @@ is_wlc_event_frame(void *pktdata, uint pktlen, uint16 exp_usr_subtype,
 			goto done;
 		}
 
-		len = (uint16)sizeof(bcm_event_t) +
-			(uint16)ntoh32_ua((void *)&bcm_event->event.datalen);
-		if ((uint8 *)pktdata + len > pktend) {
+		data_len = ntoh32_ua((void *)&bcm_event->event.datalen);
+		if (sizeof(bcm_event_t) + data_len > pktlen) {
 			err = BCME_BADLEN;
 			goto done;
 		}
@@ -328,9 +324,8 @@ is_wlc_event_frame(void *pktdata, uint pktlen, uint16 exp_usr_subtype,
 			goto done;
 		}
 
-		len = sizeof(bcm_dngl_event_t) +
-			ntoh16_ua((void *)&((bcm_dngl_event_t *)pktdata)->dngl_event.datalen);
-		if ((uint8 *)pktdata + len > pktend) {
+		data_len = ntoh16_ua((void *)&((bcm_dngl_event_t *)pktdata)->dngl_event.datalen);
+		if (sizeof(bcm_dngl_event_t) + data_len > pktlen) {
 			err = BCME_BADLEN;
 			goto done;
 		}
