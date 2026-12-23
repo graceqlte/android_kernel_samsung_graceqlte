@@ -131,6 +131,11 @@ struct adc_sample_info {
 	int index;
 };
 
+struct cisd {
+	unsigned int chg_limit;		/* SOC (%), 0 is no limit */
+	unsigned int charging_disabled;
+};
+
 struct sec_battery_info {
 	struct device *dev;
 	sec_battery_platform_data_t *pdata;
@@ -373,6 +378,10 @@ struct sec_battery_info {
 	struct wake_lock misc_event_wake_lock;
 	struct mutex batt_handlelock;
 	struct mutex current_eventlock;
+
+	struct cisd cisd;
+	bool use_cisd;
+	bool cisd_chg_limit_enable;
 };
 
 ssize_t sec_bat_show_attrs(struct device *dev,
@@ -543,6 +552,7 @@ enum {
 	BATT_WDT_CONTROL,
 	MODE,
 	CHECK_PS_READY,
+	CISD_CHG_LIMIT,
 };
 
 enum {

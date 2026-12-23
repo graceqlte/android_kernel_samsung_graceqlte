@@ -232,6 +232,9 @@
 
 		battery,max_input_voltage = <12000>; /* mV */
 		battery,max_input_current = <3000>;  /* mA */
+
+		battery,use_cisd;
+		battery,cisd_chg_limit_enable;
 	};
 
 	sec-multi-charger {

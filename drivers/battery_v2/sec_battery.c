@@ -14,6 +14,8 @@
 
 bool sleep_mode = false;
 
+#define CHG_LIMIT_HYSTERESIS 5
+
 #ifdef CONFIG_SAMSUNG_BATTERY_DISALLOW_DEEP_SLEEP
 #include <linux/clk.h>
 struct clk * xo_chr = NULL;
@@ -156,6 +158,7 @@ static struct device_attribute sec_battery_attrs[] = {
 	SEC_BATTERY_ATTR(batt_wdt_control),
 	SEC_BATTERY_ATTR(mode),
 	SEC_BATTERY_ATTR(check_ps_ready),
+	SEC_BATTERY_ATTR(cisd_chg_limit),
 };
 
 static enum power_supply_property sec_battery_props[] = {
@@ -1379,8 +1382,9 @@ static void sec_bat_set_charging_status(struct sec_battery_info *battery,
 	switch (status) {
 		case POWER_SUPPLY_STATUS_NOT_CHARGING:
 		case POWER_SUPPLY_STATUS_DISCHARGING:
-			if (battery->status == POWER_SUPPLY_STATUS_FULL ||
-				battery->capacity == 100) {
+			if (!battery->cisd.charging_disabled && !battery->store_mode &&
+				(battery->status == POWER_SUPPLY_STATUS_FULL ||
+				battery->capacity == 100)) {
 				value.intval = 100;
 				psy_do_property(battery->pdata->fuelgauge_name, set,
 						POWER_SUPPLY_PROP_CHARGE_FULL, value);
@@ -3497,6 +3501,31 @@ static void sec_bat_misc_event_work(struct work_struct *work)
 	queue_delayed_work(battery->monitor_wqueue, &battery->monitor_work, 0);
 }
 
+static void sec_bat_check_chg_limit(struct sec_battery_info *battery)
+{
+	unsigned int limit = battery->cisd.chg_limit;
+
+	if (!battery->cisd_chg_limit_enable || battery->store_mode)
+		return;
+
+	if (limit > 0 && battery->capacity >= limit &&
+		battery->status == POWER_SUPPLY_STATUS_CHARGING) {
+		dev_info(battery->dev, "%s: stop charging at %u%%, chg_limit(%u)\n",
+			__func__, battery->capacity, limit);
+		battery->cisd.charging_disabled = true;
+		sec_bat_set_charging_status(battery, POWER_SUPPLY_STATUS_DISCHARGING);
+		sec_bat_set_charge(battery, SEC_BAT_CHG_MODE_CHARGING_OFF);
+	} else if (battery->cisd.charging_disabled &&
+		battery->status == POWER_SUPPLY_STATUS_DISCHARGING &&
+		(limit == 0 || battery->capacity + CHG_LIMIT_HYSTERESIS <= limit)) {
+		dev_info(battery->dev, "%s: resume charging at %u%%, chg_limit(%u)\n",
+			__func__, battery->capacity, limit);
+		battery->cisd.charging_disabled = false;
+		sec_bat_set_charging_status(battery, POWER_SUPPLY_STATUS_CHARGING);
+		sec_bat_set_charge(battery, SEC_BAT_CHG_MODE_CHARGING);
+	}
+}
+
 static void sec_bat_monitor_work(
 				struct work_struct *work)
 {
@@ -3626,6 +3655,8 @@ continue_monitor:
 	sec_bat_set_charging_current(battery);
 
 skip_current_monitor:
+	sec_bat_check_chg_limit(battery);
+
 	dev_info(battery->dev,
 		 "%s: Status(%s), mode(%s), Health(%s), Cable(%d, %d, %d, %d), level(%d%%)"
 #if defined(CONFIG_AFC_CHARGER_MODE)
@@ -3816,6 +3847,7 @@ static void sec_bat_cable_work(struct work_struct *work)
 		/* Do NOT activate cable work for NOT changed */
 		goto end_of_cable_work;
 	}
+	battery->cisd.charging_disabled = false;
 
 #if defined(CONFIG_BATTERY_SWELLING)
 	if ((current_cable_type == POWER_SUPPLY_TYPE_BATTERY) ||
@@ -4718,6 +4750,10 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 		pr_info("%s : CHECK_PS_READY=%d\n",__func__,value.intval);
 #endif
 		break;
+	case CISD_CHG_LIMIT:
+		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
+				battery->cisd.chg_limit);
+		break;
 	default:
 		i = -EINVAL;
 		break;
@@ -5278,7 +5314,10 @@ ssize_t sec_bat_store_attrs(
 			dev_info(battery->dev,
 					"%s: HMT_TA_CHARGE(%d)\n", __func__, x);
 			sec_bat_set_current_event(battery, SEC_BAT_CURRENT_EVENT_CHARGE_DISABLE, x);
-			sec_bat_set_charge(battery, x? SEC_BAT_CHG_MODE_CHARGING:SEC_BAT_CHG_MODE_CHARGING_OFF);
+			if ((battery->status == POWER_SUPPLY_STATUS_CHARGING) ||
+				(battery->status == POWER_SUPPLY_STATUS_FULL)) {
+				sec_bat_set_charge(battery, x? SEC_BAT_CHG_MODE_CHARGING:SEC_BAT_CHG_MODE_CHARGING_OFF);
+			}
 			ret = count;
 #else
 			union power_supply_propval value;
@@ -5700,6 +5739,19 @@ ssize_t sec_bat_store_attrs(
 		break;
 	case CHECK_PS_READY:
 		break;
+	case CISD_CHG_LIMIT:
+		if (sscanf(buf, "%d\n", &x) == 1) {
+			pr_info("%s: update cisd chg_limit(%d)\n", __func__, x);
+			if (battery->use_cisd && battery->cisd_chg_limit_enable) {
+				battery->cisd.chg_limit = x;
+				wake_lock(&battery->monitor_wake_lock);
+				queue_delayed_work(battery->monitor_wqueue, &battery->monitor_work, 0);
+			} else {
+				pr_info("%s: cisd not used\n", __func__);
+			}
+			ret = count;
+		}
+		break;
 	default:
 		ret = -EINVAL;
 	}
@@ -6021,7 +6073,8 @@ static int sec_bat_get_property(struct power_supply *psy,
 		break;
 #if defined(CONFIG_CALC_TIME_TO_FULL)
 	case POWER_SUPPLY_PROP_TIME_TO_FULL_NOW:
-		if (battery->capacity == 100) {
+		if (battery->capacity == 100 ||
+			(battery->cisd_chg_limit_enable && battery->cisd.chg_limit > 0)) {
 			val->intval = -1;
 			break;
 		}
@@ -6913,6 +6966,10 @@ static int sec_bat_parse_dt(struct device *dev,
 		pr_info("%s: np NULL\n", __func__);
 		return 1;
 	}
+
+	battery->use_cisd = of_property_read_bool(np, "battery,use_cisd");
+	battery->cisd_chg_limit_enable = battery->use_cisd &&
+		of_property_read_bool(np, "battery,cisd_chg_limit_enable");
 
 	ret = of_property_read_string(np,
 		"battery,vendor", (char const **)&pdata->vendor);
