@@ -3044,6 +3044,23 @@ void set_grip_data_to_ic(struct sec_ts_data *ts, u8 flag){
 	}
 
 }
+
+/* The IC forgets the grip data when it restarts. */
+void sec_ts_restore_grip_data(struct sec_ts_data *ts)
+{
+	u8 mode = G_NONE;
+
+	if (ts->grip_edgehandler_direction)
+		mode |= G_SET_EDGE_HANDLER;
+	if (ts->grip_edge_range)
+		mode |= G_SET_EDGE_ZONE | G_SET_NORMAL_MODE;
+	if (ts->grip_landscape_mode)
+		mode |= G_SET_LANDSCAPE_MODE;
+
+	if (mode != G_NONE)
+		set_grip_data_to_ic(ts, mode);
+}
+
 /* ######################################################
     index  0 :  set edge handler
               1 :  portrait (normal) mode
