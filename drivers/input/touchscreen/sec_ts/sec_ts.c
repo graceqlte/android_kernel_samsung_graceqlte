@@ -920,6 +920,7 @@ static void sec_sec_ts_read_event(struct sec_ts_data *ts)
 				if (ret < 0)
 					input_err(true, &ts->client->dev, "%s: fail to write Sense_on\n", __func__);
 
+				sec_ts_restore_grip_data(ts);
 			}
 
 			/* event queue full-> all finger release */
@@ -2706,6 +2707,8 @@ static int sec_ts_start_device(struct sec_ts_data *ts)
 	ret = sec_ts_i2c_write(ts, SEC_TS_CMD_SENSE_ON, NULL, 0);
 	if (ret < 0)
 		input_err(true, &ts->client->dev, "sec_ts_probe: fail to write Sense_on\n");
+
+	sec_ts_restore_grip_data(ts);
 
 	enable_irq(ts->client->irq);
 

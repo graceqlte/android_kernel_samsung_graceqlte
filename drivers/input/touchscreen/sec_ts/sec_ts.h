@@ -633,6 +633,7 @@ int sec_ts_set_cover_type(struct sec_ts_data *ts, bool enable);
 int sec_ts_wait_for_ready(struct sec_ts_data *ts, unsigned int ack);
 int sec_ts_function(int (*func_init)(void *device_data), void (*func_remove)(void));
 int sec_ts_fn_init(struct sec_ts_data *ts);
+void sec_ts_restore_grip_data(struct sec_ts_data *ts);
 int sec_ts_read_calibration_report(struct sec_ts_data *ts);
 int sec_ts_execute_force_calibration(struct sec_ts_data *ts, int cal_mode);
 int sec_ts_fix_tmode(struct sec_ts_data *ts, u8 mode, u8 state);
