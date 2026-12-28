@@ -23,7 +23,7 @@
 		  EX)  CROSS_COMPILE= $(android platform directory you download)/android/prebuilt/linux-x86/aarch64/aarch64-linux-android-4.9/bin/aarch64-linux-android-
           Ex)  CROSS_COMPILE=/usr/local/toolchain/aarch64-linux-android-4.9/bin/aarch64-linux-android-          // check the location of toolchain
   	
-  	- N930T : graceqlte_tmo_defconfig, N930P : graceqlte_spr_defconfig, N930W8 : graceqlte_bmc_defconfig, N930R4 : graceqlte_usc_defconfig
+  	- N930A : graceqlte_att_defconfig, N930T : graceqlte_tmo_defconfig, N930P : graceqlte_spr_defconfig, N930W8 : graceqlte_bmc_defconfig, N930R4 : graceqlte_usc_defconfig
 		$ export ARCH=arm64
 		$ make -C $(pwd) O=$(pwd)/out KCFLAGS=-mno-android graceqlte_tmo_defconfig
 		$ make -C $(pwd) O=$(pwd)/out KCFLAGS=-mno-android
