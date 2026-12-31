@@ -47,6 +47,52 @@ jiffies = jiffies_64;
 #define ALIGN_DEBUG_RO_MIN(min)		. = ALIGN(min);
 #endif
 
+#ifdef CONFIG_TRUSTONIC_SECURE_STORAGE
+/*
+ * RW_DATA_SECTION and BSS_SECTION with the symbols for secure storage at the
+ * addresses from the configuration. The other data fills the space between
+ * them. The linker stops with "cannot move location counter backwards" when a
+ * part does not fit in front of its symbol, then something has to move to a
+ * later part.
+ */
+#define SS_DATA_SECTION(cacheline, pagealigned, inittask)			\
+	. = ALIGN(PAGE_SIZE);							\
+	.data : AT(ADDR(.data) - LOAD_OFFSET) {					\
+		INIT_TASK_DATA(inittask)					\
+		NOSAVE_DATA							\
+		PAGE_ALIGNED_DATA(pagealigned)					\
+		CACHELINE_ALIGNED_DATA(cacheline)				\
+		READ_MOSTLY_DATA(cacheline)					\
+		*(EXCLUDE_FILE(*drivers/built-in.o) .data)			\
+		. = ABSOLUTE(CONFIG_TRUSTONIC_SECURE_STORAGE_INIT_TASK);	\
+		*(.data..ss_init_task)						\
+		DATA_DATA							\
+		CONSTRUCTORS							\
+		. = ABSOLUTE(CONFIG_TRUSTONIC_SECURE_STORAGE_GAFINFO);		\
+		*(.data..ss_gafinfo)						\
+	}
+
+#define SS_BSS_SECTION								\
+	. = ALIGN(0);								\
+	__bss_start = .;							\
+	SBSS(0)									\
+	.bss : AT(ADDR(.bss) - LOAD_OFFSET) {					\
+		*(.bss..page_aligned)						\
+		*kernel/built-in.o(.bss)					\
+		*fs/built-in.o(.bss)						\
+		. = ABSOLUTE(CONFIG_TRUSTONIC_SECURE_STORAGE_TOTALRAM_PAGES);	\
+		*(.bss..ss_totalram_pages)					\
+		*(.dynbss)							\
+		*(.bss)								\
+		*(COMMON)							\
+	}									\
+	__bss_stop = .;
+#else
+#define SS_DATA_SECTION(cacheline, pagealigned, inittask) \
+	RW_DATA_SECTION(cacheline, pagealigned, inittask)
+#define SS_BSS_SECTION BSS_SECTION(0, 0, 0)
+#endif
+
 SECTIONS
 {
 	/*
@@ -181,10 +227,10 @@ SECTIONS
 	. = ALIGN(PAGE_SIZE);
 	_data = .;
 	_sdata = .;
-	RW_DATA_SECTION(L1_CACHE_BYTES, PAGE_SIZE, THREAD_SIZE)
+	SS_DATA_SECTION(L1_CACHE_BYTES, PAGE_SIZE, THREAD_SIZE)
 	_edata = .;
 
-	BSS_SECTION(0, 0, 0)
+	SS_BSS_SECTION
 
 #ifndef CONFIG_TIMA_RKP
 	. = ALIGN(PAGE_SIZE);
@@ -211,3 +257,9 @@ ASSERT(((__hyp_idmap_text_start + PAGE_SIZE) > __hyp_idmap_text_end),
  * If padding is applied before .head.text, virt<->phys conversions will fail.
  */
 ASSERT(_text == (PAGE_OFFSET + TEXT_OFFSET), "HEAD is misaligned")
+
+#ifdef CONFIG_TRUSTONIC_SECURE_STORAGE
+ASSERT(init_task == CONFIG_TRUSTONIC_SECURE_STORAGE_INIT_TASK, "init_task is not where secure storage expects it")
+ASSERT(GAFINFO == CONFIG_TRUSTONIC_SECURE_STORAGE_GAFINFO, "GAFINFO is not where secure storage expects it")
+ASSERT(totalram_pages == CONFIG_TRUSTONIC_SECURE_STORAGE_TOTALRAM_PAGES, "totalram_pages is not where secure storage expects it")
+#endif

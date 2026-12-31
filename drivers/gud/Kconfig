@@ -23,6 +23,32 @@ config TRUSTONIC_TEE_DEBUG
     ---help---
       Enable the debug mode in the Trustonic TEE Driver.
 
+config TRUSTONIC_SECURE_STORAGE
+    bool "Fixed addresses for Samsung's secure storage"
+    depends on TRUSTONIC_TEE=y && SEC_DEBUG && RELOCATABLE_KERNEL && ARM64_VA_BITS_39
+    ---help---
+      Samsung's secure storage finds the calling process in the memory of the
+      kernel, at addresses that Samsung signed for each of its kernels. Link
+      this kernel so that init_task, GAFINFO and totalram_pages have these
+      addresses.
+
+      They are the first three 64-bit numbers, little-endian, in
+      /system/etc/secure_storage/ss_config of the release that this kernel
+      is for. Without this option, or with another release in /system, the
+      driver refuses to start secure storage.
+
+config TRUSTONIC_SECURE_STORAGE_INIT_TASK
+    hex "Address of init_task"
+    depends on TRUSTONIC_SECURE_STORAGE
+
+config TRUSTONIC_SECURE_STORAGE_GAFINFO
+    hex "Address of GAFINFO"
+    depends on TRUSTONIC_SECURE_STORAGE
+
+config TRUSTONIC_SECURE_STORAGE_TOTALRAM_PAGES
+    hex "Address of totalram_pages"
+    depends on TRUSTONIC_SECURE_STORAGE
+
 config TRUSTONIC_TRUSTED_UI
     tristate "Trustonic Trusted UI"
     depends on TRUSTONIC_TEE

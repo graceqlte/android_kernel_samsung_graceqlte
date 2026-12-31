@@ -3,6 +3,7 @@
  *
  */
 
+#include <linux/secure_storage.h>
 #include <linux/module.h>
 #include <linux/types.h>
 #include <linux/sched.h>
@@ -110,7 +111,7 @@ struct GAForensicINFO {
 	unsigned short cfs_rq_struct_rq_struct;
 	unsigned short gaf_fp;
 	unsigned short  GAFINFOCheckSum;
-} GAFINFO = {
+} GAFINFO __secure_storage(".data..ss_gafinfo") = {
 	.ver = 0x0300, /* by dh3s.choi 2010 12 14 */
 	.size = sizeof(GAFINFO),
 	.task_struct_struct_state = offsetof(struct task_struct, state),

@@ -69,7 +69,10 @@ static bool config_fits(void)
 
 bool secure_storage_may_open(const struct mc_uuid_t *uuid)
 {
-	if (memcmp(uuid, &ss_driver, sizeof(ss_driver)) || config_fits())
+	if (memcmp(uuid, &ss_driver, sizeof(ss_driver)))
+		return true;
+
+	if (IS_ENABLED(CONFIG_TRUSTONIC_SECURE_STORAGE) && config_fits())
 		return true;
 
 	pr_err_once("secure storage: %s is not for this kernel, not starting it\n",
