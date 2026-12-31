@@ -22,7 +22,8 @@
 
 #define cputime64_add(__a, __b)		((__a) + (__b))
 
-static struct GAForensicINFO {
+/* Not static, because the TEE driver needs the address. */
+struct GAForensicINFO {
 	unsigned short ver;
 	unsigned int size;
 	unsigned short task_struct_struct_state;

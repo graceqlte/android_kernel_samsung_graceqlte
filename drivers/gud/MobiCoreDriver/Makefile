@@ -19,6 +19,7 @@ mcDrvModule-y := \
 	mmu.o \
 	pm.o \
 	scheduler.o \
+	secure_storage.o \
 	session.o \
 	user.o
 

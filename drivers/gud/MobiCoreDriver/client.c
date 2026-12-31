@@ -25,6 +25,7 @@
 #include "admin.h"	/* tee_object* */
 #include "mcp.h"
 #include "mmu.h"
+#include "secure_storage.h"
 #include "session.h"
 #include "client.h"
 
@@ -328,6 +329,11 @@ int client_open_session(struct tee_client *client, u32 *session_id,
 	int err = 0;
 	u32 sid = 0;
 	struct tee_object *obj;
+
+	if (!secure_storage_may_open(uuid)) {
+		err = -EPERM;
+		goto end;
+	}
 
 	/* Get secure object */
 	obj = tee_object_get(uuid, is_gp_uuid);
