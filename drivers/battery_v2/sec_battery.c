@@ -3509,10 +3509,13 @@ static void sec_bat_check_chg_limit(struct sec_battery_info *battery)
 		return;
 
 	if (limit > 0 && battery->capacity >= limit &&
-		battery->status == POWER_SUPPLY_STATUS_CHARGING) {
+		(battery->status == POWER_SUPPLY_STATUS_CHARGING ||
+		battery->status == POWER_SUPPLY_STATUS_FULL)) {
 		dev_info(battery->dev, "%s: stop charging at %u%%, chg_limit(%u)\n",
 			__func__, battery->capacity, limit);
 		battery->cisd.charging_disabled = true;
+		battery->charging_mode = SEC_BATTERY_CHARGING_NONE;
+		battery->is_recharging = false;
 		sec_bat_set_charging_status(battery, POWER_SUPPLY_STATUS_DISCHARGING);
 		sec_bat_set_charge(battery, SEC_BAT_CHG_MODE_CHARGING_OFF);
 	} else if (battery->cisd.charging_disabled &&
@@ -3521,6 +3524,7 @@ static void sec_bat_check_chg_limit(struct sec_battery_info *battery)
 		dev_info(battery->dev, "%s: resume charging at %u%%, chg_limit(%u)\n",
 			__func__, battery->capacity, limit);
 		battery->cisd.charging_disabled = false;
+		battery->charging_mode = SEC_BATTERY_CHARGING_1ST;
 		sec_bat_set_charging_status(battery, POWER_SUPPLY_STATUS_CHARGING);
 		sec_bat_set_charge(battery, SEC_BAT_CHG_MODE_CHARGING);
 	}
