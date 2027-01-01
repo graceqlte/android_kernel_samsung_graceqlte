@@ -235,8 +235,12 @@ def instrument(objdump, func=None, skip=set([]), skip_stp=set([]), skip_asm=set(
 
 
     """
+    # Shared with the processes that each_insn_parallel() starts.
+    total_marked = fork_ctx.Value('l', 0)
+
     def __instrument(func=None, start_func=None, end_func=None, start_i=None, end_i=None,
             tid=None):
+        marked = 0
         def parse_insn_range(i, r):
             return [objdump.parse_insn(j) if objdump.is_insn(j) else None for j in range(i, r)]
 
@@ -311,6 +315,7 @@ def instrument(objdump, func=None, skip=set([]), skip_stp=set([]), skip_asm=set(
                     #nargs = min(NUM_ARG_REGS, nargs)
                 #objdump.write(nargs_i, nargs)
                 objdump.write(magic_i, objdump.JOPP_MAGIC)
+                marked += 1
 
             if objdump.JOPP and insn['type'] == 'blr' and curfunc not in skip_blr :
                 springboard_blr = 'jopp_springboard_blr_x{register}'.format(register=insn['args']['dst_reg'])
@@ -361,6 +366,8 @@ def instrument(objdump, func=None, skip=set([]), skip_stp=set([]), skip_asm=set(
                 instrument_stp(curfunc, func_i, i, insn, stp_x29_RRX_frame, 0)
                 continue
         objdump.flush()
+        with total_marked.get_lock():
+            total_marked.value += marked
 
     if threads == 1 or func:
         # Just use the current thread.
@@ -370,9 +377,15 @@ def instrument(objdump, func=None, skip=set([]), skip_stp=set([]), skip_asm=set(
         else: 
             # Instrument all functions
             __instrument(start_func=objdump.funcs()[0][0], tid=0)
-        return
+    else:
+        objdump.each_insn_parallel(__instrument, threads)
 
-    objdump.each_insn_parallel(__instrument, threads)
+    # ENTRY() in assembly files always leaves room for the marker, so there are some with every compiler.
+    num_funcs = len(objdump.funcs())
+    if objdump.JOPP and not func and total_marked.value < num_funcs // 2:
+        raise RuntimeError("only {marked} of {num_funcs} functions have room for the JOPP marker, indirect calls to the others crash. "
+                "Use GCC 8 or later".format(
+                    marked=total_marked.value, num_funcs=num_funcs))
 
 def find_add_x29_x30_imm(objdump, curfunc, func_i, i):
     """
