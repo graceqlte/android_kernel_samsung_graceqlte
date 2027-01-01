@@ -7,7 +7,9 @@
 #include <linux/mm.h>
 #include <linux/highmem.h>
 #include <linux/io.h>
+#include <linux/slab.h>
 #include <linux/types.h>
+#include <linux/uaccess.h>
 
 #ifdef CONFIG_TIMA_RKP
 #include <linux/rkp_entry.h>
@@ -50,6 +52,8 @@ unsigned long *tima_secure_rkp_log_addr = 0;
 ssize_t	tima_read(struct file *filep, char __user *buf, size_t size, loff_t *offset)
 {
 	unsigned long *tima_log_addr = tima_debug_log_addr;
+	size_t done, chunk;
+	char *tmp;
 
 	/* First check is to get rid of integer overflow exploits */
 	if (size > DEBUG_LOG_SIZE || (*offset) + size > DEBUG_LOG_SIZE) {
@@ -70,13 +74,27 @@ ssize_t	tima_read(struct file *filep, char __user *buf, size_t size, loff_t *off
 		tima_log_addr = tima_secure_rkp_log_addr;
 	}
 #endif
-	if (copy_to_user(buf, (const char *)tima_log_addr + (*offset), size)) {
-		printk(KERN_ERR"Copy to user failed\n");
-		return -1;
-	} else {
-		*offset += size;
-		return size;
+	tmp = kmalloc(PAGE_SIZE, GFP_KERNEL);
+	if (!tmp)
+		return -ENOMEM;
+
+	/*
+	 * tima_debug_log is mapped as device memory. copy_to_user() faults there
+	 * when the offset is not aligned, memcpy_fromio() does not.
+	 */
+	for (done = 0; done < size; done += chunk) {
+		chunk = min_t(size_t, size - done, PAGE_SIZE);
+		memcpy_fromio(tmp, (const char *)tima_log_addr + *offset + done, chunk);
+		if (copy_to_user(buf + done, tmp, chunk)) {
+			printk(KERN_ERR"Copy to user failed\n");
+			kfree(tmp);
+			return -EFAULT;
+		}
 	}
+
+	kfree(tmp);
+	*offset += size;
+	return size;
 }
 
 static const struct file_operations tima_proc_fops = {
