@@ -6059,6 +6059,10 @@ dhd_stop(struct net_device *net)
 		kfree(dhd->event_data.raw_sstr);
 		dhd->event_data.raw_sstr = NULL;
 	}
+	if (dhd->event_data.rom_raw_sstr) {
+		kfree(dhd->event_data.rom_raw_sstr);
+		dhd->event_data.rom_raw_sstr = NULL;
+	}
 #endif /* SHOW_LOGTRACE */
 
 #ifdef APF
@@ -6993,12 +6997,23 @@ dhd_init_static_strs_array(dhd_event_log_t *temp, char *str_file, char *map_file
 	/* Full file size is huge. Just read required part */
 	logstrs_size = rodata_end - rodata_start;
 
-	if (temp->raw_sstr == NULL) {
-		raw_fmts = kmalloc(logstrs_size, GFP_KERNEL);
-		if (raw_fmts == NULL) {
-			DHD_ERROR(("%s: Failed to allocate raw_fmts memory \n", __FUNCTION__));
-			goto fail;
-		}
+	if (logstrs_size == 0) {
+		DHD_ERROR(("%s: return as logstrs_size is 0\n", __FUNCTION__));
+		goto fail;
+	}
+
+	if (strstr(str_file, ram_file_str) != NULL && temp->raw_sstr != NULL) {
+		DHD_ERROR(("raw_sstr was not released\n"));
+		goto fail;
+	} else if (strstr(str_file, rom_file_str) != NULL && temp->rom_raw_sstr != NULL) {
+		DHD_ERROR(("rom_raw_sstr was not released\n"));
+		goto fail;
+	}
+
+	raw_fmts = kmalloc(logstrs_size, GFP_KERNEL);
+	if (raw_fmts == NULL) {
+		DHD_ERROR(("%s: Failed to allocate raw_fmts memory \n", __FUNCTION__));
+		goto fail;
 	}
 
 	logfilebase = rodata_start - ramstart;
