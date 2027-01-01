@@ -1290,6 +1290,11 @@ wl_cfgvendor_apf_set_filter(struct wiphy *wiphy,
 				}
 				break;
 			case APF_ATTRIBUTE_PROGRAM:
+				if (unlikely(program)) {
+					WL_ERR(("program already allocated\n"));
+					ret = -EINVAL;
+					goto exit;
+				}
 				if (unlikely(!program_len)) {
 					WL_ERR(("program len is not set\n"));
 					ret = -EINVAL;
