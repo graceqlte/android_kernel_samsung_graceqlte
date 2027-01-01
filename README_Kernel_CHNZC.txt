@@ -2,29 +2,20 @@
 
 1. How to Build
 	- get Toolchain
-		From android git server , codesourcery and etc ..
-		 - aarch64-linux-android-4.9
-
-	- get Toolchain
-		Extract the attached file 'gcc-jopp-only.tar.gz' into your build machine
+		GCC 8 or later for aarch64, tested with GCC 16.
+		 - gcc-jopp-only in '/tools/prebuilts/gcc-jopp-only/' needs KCFLAGS=-mno-android and CONFIG_TRUSTONIC_SECURE_STORAGE turned off, its kernel is too big for the addresses.
+		 - aarch64-linux-android-4.9 from the android git server does not work, it leaves no room for the markers of CONFIG_RKP_CFP_JOPP.
 
 	- make output folder
 		EX)OUTPUT_DIR=out
 		$ mkdir out
 
-	- edit Makefile
-		
-		edit "REAL_CC" with the gcc full path you extracted 'gcc-jopp-only.tar.gz'
-			ex> REAL_CC = (directory where you downloaded 'gcc-jopp-only.tar.gz')/gcc-jopp-only/toolchains/linux-x86_64/aarch64-linux-android-4.9/prebuilt/bin/
-                     aarch64-linux-android-gcc
-			
-		edit "CROSS_COMPILE" to right toolchain path(You downloaded).
-		  EX)  CROSS_COMPILE= $(android platform directory you download)/android/prebuilt/linux-x86/aarch64/aarch64-linux-android-4.9/bin/aarch64-linux-android-
-          Ex)  CROSS_COMPILE=/usr/local/toolchain/aarch64-linux-android-4.9/bin/aarch64-linux-android-          // check the location of toolchain
+	- set the toolchain
+		EX) $ export CROSS_COMPILE=aarch64-linux-gnu-
   	
 		$ export ARCH=arm64		
-		$ make -C $(pwd) O=$(pwd)/out KCFLAGS=-mno-android graceqlte_chnzc_defconfig
-		$ make -C $(pwd) O=$(pwd)/out KCFLAGS=-mno-android
+		$ make -C $(pwd) O=$(pwd)/out graceqlte_chnzc_defconfig
+		$ make -C $(pwd) O=$(pwd)/out
 
 2. Output files
 	- Kernel : out/arch/arm64/boot/Image

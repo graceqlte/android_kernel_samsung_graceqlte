@@ -2,14 +2,13 @@
 
 export ARCH=arm64
 
-#export PATH=/opt/toolchains/aarch64-linux-android-4.9/bin:$PATH
-export PATH=$(pwd)/../PLATFORM/prebuilts/gcc/linux-x86/aarch64/aarch64-linux-android-4.9/bin:$PATH
-#export PATH=$(pwd)/prebuilts/gcc-jopp-only/toolchains/linux-x86_64/aarch64-linux-android-4.9/prebuilt/bin:$PATH
+# GCC 8 or later, see README_Kernel_*.txt
+export CROSS_COMPILE=${CROSS_COMPILE:-aarch64-linux-gnu-}
 
 mkdir out
 
-make -C $(pwd) O=$(pwd)/out CROSS_COMPILE=aarch64-linux-android- KCFLAGS=-mno-android graceqlte_$1_defconfig
-make -C $(pwd) O=$(pwd)/out CROSS_COMPILE=aarch64-linux-android- KCFLAGS=-mno-android
+make -C $(pwd) O=$(pwd)/out graceqlte_$1_defconfig
+make -C $(pwd) O=$(pwd)/out
 
 
 cp out/arch/arm64/boot/Image $(pwd)/arch/arm64/boot/Image
