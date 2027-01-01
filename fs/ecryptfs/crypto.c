@@ -56,18 +56,26 @@
  * crypto_cc_rng_get_bytes
  * @data: Buffer to get random bytes
  * @len: the lengh of random bytes
+ *
+ * Takes the bytes from get_random_bytes() if the generator fails, because
+ * the callers use them as keys without a check.
  */
-static int crypto_cc_rng_get_bytes(u8 *data, unsigned int len)
+static void crypto_cc_rng_get_bytes(u8 *data, unsigned int len)
 {
     struct crypto_rng *drng = NULL;
     int err;
  
     drng = crypto_alloc_rng("stdrng", 0, 0);
-    err = crypto_rng_get_bytes(drng, data, len);
-    if (err != len)
+    if (IS_ERR(drng)) {
+        err = PTR_ERR(drng);
+    } else {
+        err = crypto_rng_get_bytes(drng, data, len);
+        crypto_free_rng(drng);
+    }
+    if (err != len) {
         ecryptfs_printk(KERN_ERR, "Error getting random bytes in CC mode (err=%d, len=%d)\n", err, len);
-    crypto_free_rng(drng);
-    return err;
+        get_random_bytes(data, len);
+    }
 }
 #endif
 
