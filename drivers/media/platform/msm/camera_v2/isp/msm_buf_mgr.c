@@ -1422,9 +1422,8 @@ static int msm_isp_deinit_isp_buf_mgr(
 		cam_smmu_ops(buf_mgr->ns_iommu_hdl, CAM_SMMU_DETACH);
 	}
 
+	/* The caller still needs the handles, for put_mmu_handles() */
 	buf_mgr->attach_ref_cnt = 0;
-	buf_mgr->ns_iommu_hdl = 0;
-	buf_mgr->sec_iommu_hdl = 0;
 	buf_mgr->secure_enable = NON_SECURE_MODE;
 
 	mutex_unlock(&buf_mgr->lock);
