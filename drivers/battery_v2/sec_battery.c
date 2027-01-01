@@ -3504,6 +3504,9 @@ static void sec_bat_misc_event_work(struct work_struct *work)
 static void sec_bat_check_chg_limit(struct sec_battery_info *battery)
 {
 	unsigned int limit = battery->cisd.chg_limit;
+#if defined(CONFIG_BATTERY_SWELLING)
+	union power_supply_propval val;
+#endif
 
 	if (!battery->cisd_chg_limit_enable || battery->store_mode)
 		return;
@@ -3526,6 +3529,28 @@ static void sec_bat_check_chg_limit(struct sec_battery_info *battery)
 		battery->cisd.charging_disabled = false;
 		battery->charging_mode = SEC_BATTERY_CHARGING_1ST;
 		sec_bat_set_charging_status(battery, POWER_SUPPLY_STATUS_CHARGING);
+#if defined(CONFIG_BATTERY_SWELLING)
+		if (battery->pdata->temp_check_type &&
+			(battery->temperature > battery->pdata->swelling_high_temp_recov ||
+			battery->temperature < battery->pdata->swelling_low_temp_recov)) {
+			/* sec_bat_swelling_check() turns the charger on when it is safe */
+			val.intval = battery->pdata->swelling_drop_float_voltage;
+			psy_do_property(battery->pdata->charger_name, set,
+					POWER_SUPPLY_PROP_VOLTAGE_MAX, val);
+			sec_bat_set_current_event(battery,
+				(battery->temperature < battery->pdata->swelling_low_temp_recov) ?
+				SEC_BAT_CURRENT_EVENT_LOW_TEMP_SWELLING :
+				SEC_BAT_CURRENT_EVENT_HIGH_TEMP_SWELLING, 0);
+			battery->swelling_mode = SWELLING_MODE_CHARGING;
+			battery->swelling_full_check_cnt = 0;
+			sec_bat_set_charge(battery, SEC_BAT_CHG_MODE_CHARGING_OFF);
+			return;
+		}
+		/* The swelling mode ended with the charging, but left its float voltage */
+		val.intval = battery->pdata->swelling_normal_float_voltage;
+		psy_do_property(battery->pdata->charger_name, set,
+				POWER_SUPPLY_PROP_VOLTAGE_MAX, val);
+#endif
 		sec_bat_set_charge(battery, SEC_BAT_CHG_MODE_CHARGING);
 	}
 }
